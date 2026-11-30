@@ -30,7 +30,7 @@ on:
 jobs:
   ridi:
     if: ${{ github.event_name == 'schedule' || inputs.run_ridi }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: write
@@ -66,7 +66,7 @@ jobs:
           retention-days: 1
   kakao:
     if: ${{ github.event_name == 'schedule' || inputs.run_kakao }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: write
@@ -114,7 +114,7 @@ jobs:
           retention-days: 1
   naver:
     if: ${{ github.event_name == 'schedule' || inputs.run_naver }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: write
@@ -175,7 +175,7 @@ jobs:
           retention-days: 1
   lezhin:
     if: ${{ github.event_name == 'schedule' || inputs.run_lezhin }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
@@ -204,7 +204,7 @@ jobs:
           retention-days: 1
   bomtoon:
     if: ${{ github.event_name == 'schedule' || inputs.run_bomtoon }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
@@ -237,7 +237,7 @@ jobs:
   save-and-upload:
     needs: [ridi, kakao, naver, lezhin, bomtoon]
     if: ${{ always() && contains(needs.*.result, 'success') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: write
