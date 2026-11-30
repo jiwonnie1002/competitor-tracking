@@ -8,7 +8,7 @@ on:
 
 jobs:
   send-dashboard-email:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: 저장소 가져오기
