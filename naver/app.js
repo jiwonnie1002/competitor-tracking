@@ -1,4 +1,4 @@
-console.log('NAVER NEW LABEL VERSION: 2026-07-07-v4-adult-auth-storage');
+console.log('NAVER NEW LABEL VERSION: 2026-12-01-v5-prev-fallback');
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -678,19 +678,42 @@ function getHistoryFilePath(historyDir, dateText, dayKey) {
   return path.join(historyDir, `naver_top10_${dateText}_${dayKey}.json`);
 }
 
-function readPreviousWeekHistory(historyDir, prevWeekInfo) {
-  const filePath = getHistoryFilePath(historyDir, prevWeekInfo.dateText, prevWeekInfo.dayKey);
+function readPreviousWeekHistory(historyDir, prevWeekInfo, currentDateText, currentDayKey) {
+  const readJson = (fp) => {
+    try {
+      return JSON.parse(fs.readFileSync(fp, 'utf8'));
+    } catch (e) {
+      return null;
+    }
+  };
 
-  if (!fs.existsSync(filePath)) {
-    return null;
+  // 1순위: 정확히 7일 전 같은 요일 파일
+  const exactPath = getHistoryFilePath(historyDir, prevWeekInfo.dateText, prevWeekInfo.dayKey);
+  if (fs.existsSync(exactPath)) {
+    const rows = readJson(exactPath);
+    if (Array.isArray(rows) && rows.length > 0) {
+      return { rows, baseDate: prevWeekInfo.dateText, fallback: false };
+    }
   }
 
-  try {
-    const raw = fs.readFileSync(filePath, 'utf8');
-    return JSON.parse(raw);
-  } catch (e) {
-    return null;
+  // 2순위: 같은 요일의 가장 최근 과거 파일 (수집 공백기 대응)
+  if (!fs.existsSync(historyDir)) return null;
+  const re = new RegExp(`^naver_top10_(\\d{4}-\\d{2}-\\d{2})_${currentDayKey}\\.json$`);
+  const candidates = fs.readdirSync(historyDir)
+    .map((name) => {
+      const m = name.match(re);
+      return m ? { name, date: m[1] } : null;
+    })
+    .filter((x) => x && x.date < currentDateText)
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
+
+  for (const c of candidates) {
+    const rows = readJson(path.join(historyDir, c.name));
+    if (Array.isArray(rows) && rows.length > 0) {
+      return { rows, baseDate: c.date, fallback: true };
+    }
   }
+  return null;
 }
 
 function buildPrevRankMap(prevRows) {
@@ -1540,9 +1563,14 @@ async function captureCoverImagesFromRankingPage(page, rankedItems) {
 
     await captureCoverImagesFromRankingPage(listPage, rankedItems);
 
-    const prevRows = readPreviousWeekHistory(historyDir, prevWeek);
+    const prevResult = readPreviousWeekHistory(historyDir, prevWeek, dateText, dayKey);
+    const prevRows = prevResult ? prevResult.rows : null;
     const hasPrevData = Array.isArray(prevRows) && prevRows.length > 0;
     const prevRankMap = buildPrevRankMap(prevRows || []);
+    const prevBaseDate = prevResult ? prevResult.baseDate : prevWeek.dateText;
+    if (prevResult && prevResult.fallback) {
+      console.log(`지난주 데이터 없음 → 가장 최근 같은 요일(${prevBaseDate}) 기준으로 순위변동 계산`);
+    }
 
     const rows = [];
     const detailDebug = [];
@@ -1690,8 +1718,8 @@ async function captureCoverImagesFromRankingPage(page, rankedItems) {
     previewLines.push('- 성인 기준: 19세 / 청유물 / 청불 / 성인 표기 시 Y');
     previewLines.push('- 작가 기준: 상세페이지의 이름·역할 표기 우선');
     previewLines.push('- 장르 기준: 상세 해시태그 중 장르형 첫 번째 우선 → 상세 장르 → 목록 보조');
-    previewLines.push('- 랭킹 변화: 7일 전 동일 요일·동일 기준 데이터와 비교');
-    previewLines.push(`- 지난주 비교 기준일: ${prevWeek.dateText} (${prevWeek.dayKey})`);
+    previewLines.push('- 랭킹 변화: 7일 전 동일 요일 데이터와 비교 (없으면 같은 요일의 가장 최근 데이터)');
+    previewLines.push(`- 비교 기준일: ${prevBaseDate} (${dayKey})`);
 
     const previewPath = path.join(outputDir, `naver_top10_preview_${dateText}_${dayKey}.txt`);
     writeUtf8Bom(previewPath, previewLines.join('\n'));
