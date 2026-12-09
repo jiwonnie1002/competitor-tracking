@@ -3,8 +3,6 @@ concurrency:
   group: collect-history-main
   cancel-in-progress: false
 on:
-  schedule:
-    - cron: '13 18 * * *'
   workflow_dispatch:
     inputs:
       run_ridi:
